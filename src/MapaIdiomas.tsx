@@ -76,9 +76,17 @@ const DataCard: React.FC<{text: string; appearAt: number; top?: number}> = ({tex
   );
 };
 
-const Pin: React.FC<{x: number; y: number; label: string; appearAt: number}> = ({x, y, label, appearAt}) => {
+const Pin: React.FC<{x: number; y: number; label: string; appearAt: number; fadeOutAt?: number}> = ({
+  x,
+  y,
+  label,
+  appearAt,
+  fadeOutAt,
+}) => {
   const frame = useCurrentFrame();
-  const op = interpolate(frame, [appearAt, appearAt + 10], [0, 1], cl);
+  const opIn = interpolate(frame, [appearAt, appearAt + 10], [0, 1], cl);
+  const opOut = fadeOutAt ? interpolate(frame, [fadeOutAt, fadeOutAt + 14], [1, 0], cl) : 1;
+  const op = Math.min(opIn, opOut);
   const pulse = 0.7 + 0.3 * Math.sin(frame / 6);
   return (
     <div style={{position: 'absolute', left: x, top: y, opacity: op, transform: 'translate(-50%,-50%)'}}>
@@ -236,8 +244,8 @@ export const MapaIdiomas: React.FC = () => {
           })}
           <Route x0={geo.franceXY[0]} y0={geo.franceXY[1]} x1={geo.haitiXY[0]} y1={geo.haitiXY[1]} appearAt={6} />
         </svg>
-        <Pin x={geo.franceXY[0]} y={geo.franceXY[1]} label="Francia" appearAt={14} />
-        <Pin x={geo.haitiXY[0]} y={geo.haitiXY[1]} label="Haití" appearAt={22} />
+        <Pin x={geo.franceXY[0]} y={geo.franceXY[1]} label="Francia" appearAt={14} fadeOutAt={104} />
+        <Pin x={geo.haitiXY[0]} y={geo.haitiXY[1]} label="Haití" appearAt={22} fadeOutAt={104} />
       </AbsoluteFill>
 
       <GrainTexture />

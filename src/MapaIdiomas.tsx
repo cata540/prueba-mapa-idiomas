@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';
 import {geoMercator, geoPath} from 'd3-geo';
 import type {GeoPermissibleObjects} from 'd3-geo';
 import countries from '../public/data/ne_50m_admin_0_countries.json';
@@ -10,33 +10,44 @@ const {fontFamily: SERIF} = loadSerif('normal', {weights: ['600', '700']});
 // Paleta calcada de "Por Qué Se Habla Así": mar azul marino, territorio dominante en
 // granate, territorio protagonista en verde, acentos en naranja/rojo para etiquetas.
 const SEA = '#1b2a4a';
+const NEUTRAL = '#8a7f63'; // gris-pardo, antes de que el latín/francés "conquiste"
 const DOMINANT = '#8c1d2c'; // Francia / lengua colonial
 const PROTAGONIST = '#2f6b4f'; // Haití / lengua que gana
 const ACCENT = '#d94e2a';
-const PAPER_TINT = 'rgba(214,196,153,0.18)';
 
 const box = (x0: number, y0: number, x1: number, y1: number) => ({
   type: 'Polygon' as const,
   coordinates: [[[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]]],
 });
-const CARIBBEAN_BOX = box(-86, 15, -58, 28);
+// Caja ancha: de Francia al Caribe, igual que el canal real conecta metrópoli y colonia.
+const ATLANTIC_BOX = box(-88, 8, 6, 50);
 
 const cl = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const W = 1920;
+const H = 1080;
 
-// Textura de papel envejecido (ruido sutil), igual que el fondo del canal real.
-const PaperTexture: React.FC = () => (
+const GrainTexture: React.FC = () => (
   <AbsoluteFill
     style={{
-      opacity: 0.5,
+      opacity: 0.6,
       mixBlendMode: 'overlay',
       backgroundImage:
-        'repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 3px),' +
-        'repeating-linear-gradient(90deg, rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 1px, transparent 1px, transparent 3px)',
+        'repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 3px),' +
+        'repeating-linear-gradient(90deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px, transparent 1px, transparent 3px)',
     }}
   />
 );
 
-const DataCard: React.FC<{text: string; appearAt: number}> = ({text, appearAt}) => {
+const Vignette: React.FC = () => (
+  <AbsoluteFill
+    style={{
+      background: 'radial-gradient(ellipse at center, transparent 45%, rgba(5,8,16,0.65) 100%)',
+      pointerEvents: 'none',
+    }}
+  />
+);
+
+const DataCard: React.FC<{text: string; appearAt: number; top?: number}> = ({text, appearAt, top = 70}) => {
   const frame = useCurrentFrame();
   const op = interpolate(frame, [appearAt, appearAt + 12], [0, 1], cl);
   const y = interpolate(frame, [appearAt, appearAt + 12], [16, 0], cl);
@@ -44,13 +55,13 @@ const DataCard: React.FC<{text: string; appearAt: number}> = ({text, appearAt}) 
     <div
       style={{
         position: 'absolute',
-        top: 70,
+        top,
         left: 70,
         background: ACCENT,
         color: '#fff',
         fontFamily: SERIF,
         fontWeight: 700,
-        fontSize: 34,
+        fontSize: 32,
         letterSpacing: 2,
         textTransform: 'uppercase',
         padding: '10px 22px',
@@ -65,10 +76,68 @@ const DataCard: React.FC<{text: string; appearAt: number}> = ({text, appearAt}) 
   );
 };
 
+const Pin: React.FC<{x: number; y: number; label: string; appearAt: number}> = ({x, y, label, appearAt}) => {
+  const frame = useCurrentFrame();
+  const op = interpolate(frame, [appearAt, appearAt + 10], [0, 1], cl);
+  const pulse = 0.7 + 0.3 * Math.sin(frame / 6);
+  return (
+    <div style={{position: 'absolute', left: x, top: y, opacity: op, transform: 'translate(-50%,-50%)'}}>
+      <div
+        style={{
+          width: 14,
+          height: 14,
+          borderRadius: '50%',
+          background: ACCENT,
+          boxShadow: `0 0 0 ${6 * pulse}px rgba(217,78,42,0.35)`,
+          margin: '0 auto',
+        }}
+      />
+      <div
+        style={{
+          marginTop: 6,
+          background: '#f3ecd9',
+          color: '#20140f',
+          fontFamily: SERIF,
+          fontWeight: 700,
+          fontSize: 22,
+          letterSpacing: 1,
+          textTransform: 'uppercase',
+          padding: '3px 12px',
+          borderRadius: 3,
+          whiteSpace: 'nowrap',
+          boxShadow: '0 4px 10px rgba(0,0,0,.4)',
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+};
+
+const Route: React.FC<{x0: number; y0: number; x1: number; y1: number; appearAt: number}> = ({x0, y0, x1, y1, appearAt}) => {
+  const frame = useCurrentFrame();
+  const draw = interpolate(frame, [appearAt, appearAt + 36], [0, 1], {...cl, easing: Easing.out(Easing.cubic)});
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  return (
+    <line
+      x1={x0}
+      y1={y0}
+      x2={x0 + (x1 - x0) * draw}
+      y2={y0 + (y1 - y0) * draw}
+      stroke="#f3ecd9"
+      strokeWidth={3}
+      strokeDasharray="2 10"
+      strokeLinecap="round"
+      opacity={0.85}
+      style={{strokeDashoffset: -(frame % 24)}}
+    />
+  );
+};
+
 const Bocadillo: React.FC<{text: string; sub: string; x: number; y: number; appearAt: number}> = ({text, sub, x, y, appearAt}) => {
   const frame = useCurrentFrame();
   const op = interpolate(frame, [appearAt, appearAt + 14], [0, 1], cl);
-  const scale = interpolate(frame, [appearAt, appearAt + 14], [0.85, 1], cl);
+  const scale = interpolate(frame, [appearAt, appearAt + 14], [0.85, 1], {...cl, easing: Easing.out(Easing.back(1.5))});
   return (
     <div
       style={{
@@ -85,8 +154,8 @@ const Bocadillo: React.FC<{text: string; sub: string; x: number; y: number; appe
         transformOrigin: 'bottom left',
       }}
     >
-      <div style={{fontFamily: SERIF, fontStyle: 'italic', fontWeight: 700, fontSize: 40}}>{text}</div>
-      <div style={{fontFamily: SERIF, fontSize: 20, opacity: 0.7, marginTop: 2}}>{sub}</div>
+      <div style={{fontFamily: SERIF, fontStyle: 'italic', fontWeight: 700, fontSize: 38}}>{text}</div>
+      <div style={{fontFamily: SERIF, fontSize: 19, opacity: 0.7, marginTop: 2}}>{sub}</div>
       <div
         style={{
           position: 'absolute',
@@ -107,47 +176,79 @@ export const MapaIdiomas: React.FC = () => {
   const frame = useCurrentFrame();
 
   const geo = useMemo(() => {
-    const projection = geoMercator().fitExtent(
-      [[0, 0], [1920, 1080]],
-      CARIBBEAN_BOX as GeoPermissibleObjects
-    );
+    const projection = geoMercator().fitExtent([[0, 0], [W, H]], ATLANTIC_BOX as GeoPermissibleObjects);
     const gp = geoPath(projection);
     const feats = (countries as any).features as any[];
-    const kept = feats
-      .map((f) => ({name: f.properties.NAME as string, d: gp(f) || ''}))
-      .filter((p) => p.d);
-    return {kept};
+    const kept = feats.map((f) => ({name: f.properties.NAME as string, d: gp(f) || ''})).filter((p) => p.d);
+    const franceXY = projection([2.3, 48.6])!;
+    const haitiXY = projection([-72.3, 18.9])!;
+    return {kept, franceXY, haitiXY};
   }, []);
 
-  const titleOp = interpolate(frame, [4, 20], [0, 1], cl);
-  const titleY = interpolate(frame, [4, 20], [26, 0], cl);
+  // --- Línea de tiempo del plano (nunca una sola composición estática) ---
+  // 1) 0-40: plano general Francia-Caribe, se traza la ruta.
+  // 2) 40-70: entra el territorio colonial en granate (revelado), dato "200 AÑOS DE FRANCIA".
+  // 3º 70-150: la cámara empuja hacia Haití (reencuadre real), entra el bocadillo + titular.
+  const colonyReveal = interpolate(frame, [44, 70], [0, 1], cl); // 0 = gris neutro, 1 = granate
+  const haitiReveal = interpolate(frame, [96, 116], [0, 1], cl); // Haití pasa a verde
+
+  // Empuje de cámara: de plano general a Haití en primer plano (3 posiciones reales, no una sola).
+  const pushStart = 72;
+  const pushEnd = 150;
+  const push = interpolate(frame, [pushStart, pushEnd], [0, 1], {...cl, easing: Easing.inOut(Easing.cubic)});
+  const scale = interpolate(push, [0, 1], [1, 2.35]);
+  const originX = interpolate(push, [0, 1], [50, (geo.haitiXY[0] / W) * 100]);
+  const originY = interpolate(push, [0, 1], [50, (geo.haitiXY[1] / H) * 100]);
+
+  const titleOp = interpolate(frame, [118, 134], [0, 1], cl);
+  const titleY = interpolate(frame, [118, 134], [26, 0], cl);
 
   return (
-    <AbsoluteFill style={{background: SEA}}>
-      <svg width={1920} height={1080} style={{position: 'absolute', inset: 0}}>
-        {geo.kept.map((p) => {
-          const isHaiti = p.name === 'Haiti';
-          const fill = isHaiti ? PROTAGONIST : DOMINANT;
-          return (
-            <path
-              key={p.name}
-              d={p.d}
-              fill={fill}
-              stroke="#f3ecd9"
-              strokeWidth={2.2}
-              style={{filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.4))'}}
-            />
-          );
-        })}
-      </svg>
-      <PaperTexture />
-      <div style={{position: 'absolute', inset: 0, background: PAPER_TINT, pointerEvents: 'none'}} />
+    <AbsoluteFill style={{background: SEA, overflow: 'hidden'}}>
+      <AbsoluteFill
+        style={{
+          transform: `scale(${scale})`,
+          transformOrigin: `${originX}% ${originY}%`,
+        }}
+      >
+        <svg width={W} height={H} style={{position: 'absolute', inset: 0}}>
+          {geo.kept.map((p) => {
+            const isHaiti = p.name === 'Haiti';
+            const isColony = ['Haiti', 'Dominican Rep.', 'Cuba', 'Jamaica'].includes(p.name);
+            let fill = '#cdbfa0'; // tierra neutra (resto del mapa)
+            if (isColony && !isHaiti) {
+              fill = `color-mix(in srgb, ${NEUTRAL}, ${DOMINANT} ${colonyReveal * 100}%)`;
+            }
+            if (isHaiti) {
+              const colonial = `color-mix(in srgb, ${DOMINANT}, ${PROTAGONIST} ${haitiReveal * 100}%)`;
+              fill = `color-mix(in srgb, ${NEUTRAL}, ${colonial} ${colonyReveal * 100}%)`;
+            }
+            return (
+              <path
+                key={p.name}
+                d={p.d}
+                fill={fill}
+                stroke="#f3ecd9"
+                strokeWidth={2}
+                style={{filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.4))'}}
+              />
+            );
+          })}
+          <Route x0={geo.franceXY[0]} y0={geo.franceXY[1]} x1={geo.haitiXY[0]} y1={geo.haitiXY[1]} appearAt={6} />
+        </svg>
+        <Pin x={geo.franceXY[0]} y={geo.franceXY[1]} label="Francia" appearAt={14} />
+        <Pin x={geo.haitiXY[0]} y={geo.haitiXY[1]} label="Haití" appearAt={22} />
+      </AbsoluteFill>
 
-      <DataCard text="200 AÑOS DE FRANCIA" appearAt={10} />
+      <GrainTexture />
+      <Vignette />
 
-      <Bocadillo text="Bonjou!" sub="criollo haitiano" x={1180} y={210} appearAt={30} />
+      <DataCard text="200 AÑOS DE FRANCIA" appearAt={48} />
+      <DataCard text="EL CRIOLLO GANÓ" top={136} appearAt={98} />
 
-      <div style={{position: 'absolute', left: 70, bottom: 110, maxWidth: 1250}}>
+      <Bocadillo text="Bonjou!" sub="criollo haitiano" x={1300} y={640} appearAt={128} />
+
+      <div style={{position: 'absolute', left: 70, bottom: 110, maxWidth: 1350}}>
         <div
           style={{
             display: 'inline-block',
@@ -155,7 +256,7 @@ export const MapaIdiomas: React.FC = () => {
             color: '#fff',
             fontFamily: SERIF,
             fontWeight: 700,
-            fontSize: 30,
+            fontSize: 28,
             letterSpacing: 2,
             textTransform: 'uppercase',
             padding: '6px 16px',
@@ -169,7 +270,7 @@ export const MapaIdiomas: React.FC = () => {
           style={{
             fontFamily: SERIF,
             fontWeight: 700,
-            fontSize: 84,
+            fontSize: 78,
             lineHeight: 1.04,
             color: '#f3ecd9',
             textShadow: '0 4px 14px rgba(0,0,0,.6)',

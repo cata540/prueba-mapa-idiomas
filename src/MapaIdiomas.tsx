@@ -142,6 +142,112 @@ const Route: React.FC<{x0: number; y0: number; x1: number; y1: number; appearAt:
   );
 };
 
+// Tarjeta de comparación con dos etiquetas y flecha, calcada del canal real
+// ("LLANURA mucho trato: gana el latín → MONTE poco trato: sigue el euskera").
+const ComparisonCard: React.FC<{
+  x: number;
+  y: number;
+  appearAt: number;
+  fadeOutAt?: number;
+  leftLabel: string;
+  leftColor: string;
+  leftText: string;
+  rightLabel: string;
+  rightColor: string;
+  rightText: string;
+}> = ({x, y, appearAt, fadeOutAt, leftLabel, leftColor, leftText, rightLabel, rightColor, rightText}) => {
+  const frame = useCurrentFrame();
+  const opIn = interpolate(frame, [appearAt, appearAt + 12], [0, 1], cl);
+  const opOut = fadeOutAt ? interpolate(frame, [fadeOutAt, fadeOutAt + 16], [1, 0], cl) : 1;
+  const op = Math.min(opIn, opOut);
+  const yOff = interpolate(frame, [appearAt, appearAt + 12], [16, 0], cl);
+  const chip = (label: string, color: string) => (
+    <span
+      style={{
+        background: color,
+        color: '#fff',
+        fontFamily: SERIF,
+        fontWeight: 700,
+        fontSize: 20,
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        padding: '4px 12px',
+        borderRadius: 4,
+      }}
+    >
+      {label}
+    </span>
+  );
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        opacity: op,
+        transform: `translateY(${yOff}px)`,
+        background: '#f3ecd9',
+        borderRadius: 8,
+        padding: '16px 22px',
+        boxShadow: '0 10px 24px rgba(0,0,0,.45)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
+        {chip(leftLabel, leftColor)}
+        <span style={{color: ACCENT, fontSize: 22, fontWeight: 700}}>→</span>
+        {chip(rightLabel, rightColor)}
+      </div>
+      <div style={{fontFamily: SERIF, fontSize: 22, color: '#20140f', display: 'flex', alignItems: 'center', gap: 10}}>
+        <span>{leftText}</span>
+        <span style={{color: ACCENT}}>→</span>
+        <span>{rightText}</span>
+      </div>
+    </div>
+  );
+};
+
+// Insignia circular con icono simple (libro), igual a los sellos que marca el canal
+// junto a hitos históricos o documentos.
+const IconBadge: React.FC<{x: number; y: number; appearAt: number; fadeOutAt?: number}> = ({x, y, appearAt, fadeOutAt}) => {
+  const frame = useCurrentFrame();
+  const opIn = interpolate(frame, [appearAt, appearAt + 10], [0, 1], cl);
+  const opOut = fadeOutAt ? interpolate(frame, [fadeOutAt, fadeOutAt + 14], [1, 0], cl) : 1;
+  const op = Math.min(opIn, opOut);
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        width: 52,
+        height: 52,
+        borderRadius: '50%',
+        background: '#f3ecd9',
+        opacity: op,
+        boxShadow: '0 6px 16px rgba(0,0,0,.4)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: 'translate(-50%,-50%)',
+      }}
+    >
+      <svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+        <path
+          d="M4 5c2-1 5-1.2 8 0v14c-3-1.2-6-1-8 0V5Z"
+          fill="#8c1d2c"
+        />
+        <path
+          d="M20 5c-2-1-5-1.2-8 0v14c3-1.2 6-1 8 0V5Z"
+          fill="#2f6b4f"
+        />
+      </svg>
+    </div>
+  );
+};
+
 const Bocadillo: React.FC<{text: string; sub: string; x: number; y: number; appearAt: number}> = ({text, sub, x, y, appearAt}) => {
   const frame = useCurrentFrame();
   const op = interpolate(frame, [appearAt, appearAt + 14], [0, 1], cl);
@@ -194,22 +300,24 @@ export const MapaIdiomas: React.FC = () => {
   }, []);
 
   // --- Línea de tiempo del plano (nunca una sola composición estática) ---
-  // 1) 0-40: plano general Francia-Caribe, se traza la ruta.
-  // 2) 40-70: entra el territorio colonial en granate (revelado), dato "200 AÑOS DE FRANCIA".
-  // 3º 70-150: la cámara empuja hacia Haití (reencuadre real), entra el bocadillo + titular.
+  // 1) 0-40: plano general Francia-Caribe, se traza la ruta, aparecen los pines.
+  // 2) 44-70: entra el territorio colonial en granate (revelado), dato "200 AÑOS DE FRANCIA".
+  // 3) 76-150: SOSTENIDO en plano general, pero entra contenido nuevo: insignia + tarjeta
+  //    de comparación (élite/pueblo) + Haití vira a verde + segundo dato.
+  // 4) 150-220: la cámara empuja hacia Haití (reencuadre real), entra el bocadillo + titular.
   const colonyReveal = interpolate(frame, [44, 70], [0, 1], cl); // 0 = gris neutro, 1 = granate
-  const haitiReveal = interpolate(frame, [96, 116], [0, 1], cl); // Haití pasa a verde
+  const haitiReveal = interpolate(frame, [120, 144], [0, 1], cl); // Haití pasa a verde
 
   // Empuje de cámara: de plano general a Haití en primer plano (3 posiciones reales, no una sola).
-  const pushStart = 72;
-  const pushEnd = 150;
+  const pushStart = 150;
+  const pushEnd = 215;
   const push = interpolate(frame, [pushStart, pushEnd], [0, 1], {...cl, easing: Easing.inOut(Easing.cubic)});
   const scale = interpolate(push, [0, 1], [1, 2.35]);
   const originX = interpolate(push, [0, 1], [50, (geo.haitiXY[0] / W) * 100]);
   const originY = interpolate(push, [0, 1], [50, (geo.haitiXY[1] / H) * 100]);
 
-  const titleOp = interpolate(frame, [118, 134], [0, 1], cl);
-  const titleY = interpolate(frame, [118, 134], [26, 0], cl);
+  const titleOp = interpolate(frame, [184, 200], [0, 1], cl);
+  const titleY = interpolate(frame, [184, 200], [26, 0], cl);
 
   return (
     <AbsoluteFill style={{background: SEA, overflow: 'hidden'}}>
@@ -244,17 +352,31 @@ export const MapaIdiomas: React.FC = () => {
           })}
           <Route x0={geo.franceXY[0]} y0={geo.franceXY[1]} x1={geo.haitiXY[0]} y1={geo.haitiXY[1]} appearAt={6} />
         </svg>
-        <Pin x={geo.franceXY[0]} y={geo.franceXY[1]} label="Francia" appearAt={14} fadeOutAt={104} />
-        <Pin x={geo.haitiXY[0]} y={geo.haitiXY[1]} label="Haití" appearAt={22} fadeOutAt={104} />
+        <Pin x={geo.franceXY[0]} y={geo.franceXY[1]} label="Francia" appearAt={14} fadeOutAt={146} />
+        <Pin x={geo.haitiXY[0]} y={geo.haitiXY[1]} label="Haití" appearAt={22} fadeOutAt={146} />
+        <IconBadge x={geo.franceXY[0] + 90} y={geo.franceXY[1] - 40} appearAt={60} fadeOutAt={146} />
       </AbsoluteFill>
 
       <GrainTexture />
       <Vignette />
 
       <DataCard text="200 AÑOS DE FRANCIA" appearAt={48} />
-      <DataCard text="EL CRIOLLO GANÓ" top={136} appearAt={98} />
+      <DataCard text="EL CRIOLLO GANÓ" top={136} appearAt={122} />
 
-      <Bocadillo text="Bonjou!" sub="criollo haitiano" x={1300} y={640} appearAt={128} />
+      <ComparisonCard
+        x={70}
+        y={210}
+        appearAt={78}
+        fadeOutAt={146}
+        leftLabel="ÉLITE"
+        leftColor={DOMINANT}
+        leftText="habla francés"
+        rightLabel="PUEBLO"
+        rightColor={PROTAGONIST}
+        rightText="habla criollo"
+      />
+
+      <Bocadillo text="Bonjou!" sub="criollo haitiano" x={1300} y={640} appearAt={194} />
 
       <div style={{position: 'absolute', left: 70, bottom: 110, maxWidth: 1350}}>
         <div
